@@ -30,6 +30,17 @@
       "expo-web-browser",
       "expo-image"
     ],
-    "scheme": "bside"
+    "scheme": "bside",
+    "owner": "shovalshs-team",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f99114ac-8cbf-4c29-8b7e-dccecadf45a9"
+      }
+    }
   }
 }

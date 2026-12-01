@@ -1,5 +1,7 @@
 # B-Side
 
+**Live:** https://b-side.expo.app
+
 B-Side is a dating app that matches people by their taste in music. This repository holds the prototype.
 
 - **Matching:** the app reads each user's top artists and genres from Spotify and computes a match percentage.
@@ -26,6 +28,16 @@ npm run lint
 ```
 
 Without Supabase setup, everything runs in demo mode on the device. The **Try it without an account (demo)** button always uses 16 fictional users.
+
+## Publishing the web version
+
+The web build is hosted on EAS Hosting (project `@shovalshs-team/b-side`). With `.env` filled in and an Expo token in `EXPO_TOKEN` (or after `npx eas-cli login`):
+
+```bash
+npm run deploy:web
+```
+
+The Supabase URL and publishable key are baked into the build at export time.
 
 ## Setting up Supabase (real users)
 
