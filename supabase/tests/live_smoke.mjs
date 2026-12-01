@@ -102,12 +102,13 @@ try {
   ok(live.message === 'hi from A' || live.message?.includes('agree'), 'B got chat messages in realtime');
   await B.c.removeChannel(ch);
 } finally {
+  let removed = 0;
   for (const u of [A, B, C]) {
-    await u.c.from('profiles').delete().eq('id', u.id);
+    const { data } = await u.c.from('profiles').delete().eq('id', u.id).select('id');
+    removed += data?.length ?? 0;
     await u.c.auth.signOut();
   }
-  const left = must(await C.c.from('profiles').select('id').in('id', [A.id, B.id, C.id]), 'cleanup check');
-  console.log(left.length === 0 ? 'cleaned up test profiles' : `WARNING: ${left.length} test profiles left`);
+  console.log(removed === 3 ? 'cleaned up test profiles' : `WARNING: removed ${removed} of 3 test profiles`);
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL LIVE CHECKS PASSED');

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../../../data/store';
 import { useI18n } from '../../../i18n/I18n';
 import { agreementCount } from '../../../lib/game';
-import { Button, C, T } from '../../../components/ui';
+import { Button, C, Loading, T } from '../../../components/ui';
 
 export default function Game() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,7 +18,7 @@ export default function Game() {
   }, [id, m, startGame]);
 
   const game = m?.game;
-  if (!m || !p || !game) return null;
+  if (!m || !p || !game) return <Loading />;
   const name = loc(p.name);
 
   // Goes back to the chat if we came from it, otherwise opens it.

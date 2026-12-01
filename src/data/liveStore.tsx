@@ -73,6 +73,31 @@ const empty: State = { myId: null, me: null, profiles: {}, swiped: {}, matches: 
 const addUnique = (list: MessageRow[] = [], row: MessageRow) =>
   list.some((m) => m.id === row.id) ? list : [...list, row].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
+/**
+ * Folds a server snapshot into the current state instead of replacing it.
+ * A snapshot can be older than what we already know: a load may start before a
+ * like/match/message and finish after it. Swipes, matches, messages and answers
+ * are never removed in this app, so a union is always correct.
+ */
+function mergeSnapshot(prev: State, next: State): State {
+  if (prev.myId !== next.myId) return next; // different user: start over
+  const messages = { ...prev.messages };
+  for (const [id, rows] of Object.entries(next.messages)) for (const r of rows) messages[id] = addUnique(messages[id], r);
+  const answers = { ...prev.answers };
+  for (const [id, byUser] of Object.entries(next.answers)) answers[id] = { ...answers[id], ...byUser };
+  return {
+    myId: next.myId,
+    me: next.me,
+    profiles: { ...prev.profiles, ...next.profiles },
+    swiped: { ...next.swiped, ...prev.swiped },
+    matches: { ...prev.matches, ...next.matches },
+    messages,
+    games: { ...prev.games, ...next.games },
+    answers,
+    progress: prev.progress,
+  };
+}
+
 export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const { lang, setMode } = useSettings();
   const [s, setS] = useState<State>(empty);
@@ -118,7 +143,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       for (const m of (messages.data ?? []) as MessageRow[]) next.messages[m.match_id] = addUnique(next.messages[m.match_id], m);
       for (const g of (games.data ?? []) as GameRow[]) next.games[g.match_id] = g.questions;
       for (const a of (answers.data ?? []) as AnswerRow[]) next.answers[a.match_id] = { ...next.answers[a.match_id], [a.user_id]: a.answers };
-      setS((prev) => ({ ...next, progress: prev.progress }));
+      setS((prev) => mergeSnapshot(prev, next));
       setError(null);
     } catch (e) {
       fail(e);
@@ -127,13 +152,16 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [fail]);
 
-  // Load when Supabase reports the stored session (INITIAL_SESSION) and on sign-in/out.
+  // Load when Supabase reports the stored session, and again only if the signed-in user changes
+  // (SIGNED_IN also fires when an existing session is restored, e.g. on tab focus).
   // Supabase asks not to await its own calls inside this callback, hence the setTimeout.
   useEffect(() => {
-    const { data } = sb().auth.onAuthStateChange((event) => {
-      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-        setTimeout(() => void load(), 0);
-      }
+    let userId: string | null | undefined;
+    const { data } = sb().auth.onAuthStateChange((_event, session) => {
+      const next = session?.user.id ?? null;
+      if (next === userId) return;
+      userId = next;
+      setTimeout(() => void load(), 0);
     });
     return () => data.subscription.unsubscribe();
   }, [load]);
@@ -175,11 +203,15 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_answers' }, (p) => {
         void refreshAnswers((p.new as AnswerRow).match_id);
       })
-      .subscribe();
+      // Anything that happened between the first load and this subscription would otherwise be
+      // missed, so load once more when the channel is live (and after reconnects). Safe: loads merge.
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void load();
+      });
     return () => {
       void client.removeChannel(ch);
     };
-  }, [s.myId, addMatch, refreshAnswers]);
+  }, [s.myId, addMatch, refreshAnswers, load]);
 
   const otherOf = useCallback((m: MatchRow) => (m.user_a === s.myId ? m.user_b : m.user_a), [s.myId]);
   const matchFor = useCallback(

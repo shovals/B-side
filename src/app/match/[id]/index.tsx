@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../../data/store';
 import { useI18n } from '../../../i18n/I18n';
 import { agreementCount } from '../../../lib/game';
-import { C, NowPlaying, T } from '../../../components/ui';
+import { C, Loading, NowPlaying, T } from '../../../components/ui';
 
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -16,7 +16,7 @@ export default function Chat() {
 
   const m = matches[id];
   const p = profile(id);
-  if (!m || !p) return null;
+  if (!m || !p) return <Loading />;
 
   const send = () => {
     const v = draft.trim();

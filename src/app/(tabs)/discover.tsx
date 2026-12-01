@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { router } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStore, type Candidate } from '../../data/store';
 import { useI18n } from '../../i18n/I18n';
@@ -11,6 +11,14 @@ export default function Discover() {
   const { t, loc, row } = useI18n();
   const deck = useRef<SwipeDeckHandle | null>(null);
   const [matched, setMatched] = useState<Candidate | null>(null);
+
+  // In live mode, look for people who joined since the last load whenever this tab is opened.
+  useFocusEffect(
+    useCallback(() => {
+      if (kind === 'live') resetDeck();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [kind]),
+  );
 
   const onSwipe = (id: string, dir: 'like' | 'pass') => {
     const card = candidates.find((c) => c.id === id) ?? null;

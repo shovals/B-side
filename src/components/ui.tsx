@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Stack } from 'expo-router';
 import { useI18n } from '../i18n/I18n';
 import { useSettings } from '../data/settings';
 
@@ -107,6 +108,16 @@ export function NowPlaying({ song, artist, label }: { song: string; artist: stri
           {artist}
         </T>
       </View>
+    </View>
+  );
+}
+
+/** Shown while a screen's data is still arriving (e.g. right after a reload in live mode). */
+export function Loading() {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Stack.Screen options={{ title: '' }} />
+      <ActivityIndicator color={C.accent} />
     </View>
   );
 }
