@@ -21,7 +21,7 @@ export type MusicProfile = {
   /** Most-listened artists, best first. Rank matters for matching. */
   topArtists: Artist[];
   lastPlayed: Track | null;
-  source: 'spotify' | 'demo';
+  source: 'spotify' | 'manual' | 'demo';
 };
 
 export type Profile = {
@@ -43,15 +43,21 @@ export type Message = {
 
 export type GameQuestion = { a: string; b: string };
 
+export type Choice = 0 | 1;
+
 export type GameState = {
   questions: GameQuestion[];
   /** Index of the chosen option per question: 0 = a, 1 = b. */
-  mine: (0 | 1)[];
-  theirs: (0 | 1)[];
+  mine: Choice[];
+  /** The other person's answers; null until both of you have finished. */
+  theirs: Choice[] | null;
+  /** True once I've answered every question. */
   done: boolean;
 };
 
 export type Match = {
+  id: string;
+  /** The other person. */
   profileId: string;
   createdAt: number;
   messages: Message[];

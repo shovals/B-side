@@ -7,18 +7,25 @@ import { SwipeDeck, type SwipeDeckHandle } from '../../components/SwipeDeck';
 import { Avatar, Button, C, T } from '../../components/ui';
 
 export default function Discover() {
-  const { candidates, swipe, resetDeck, me } = useStore();
+  const { candidates, swipe, resetDeck, me, kind, error } = useStore();
   const { t, loc, row } = useI18n();
   const deck = useRef<SwipeDeckHandle | null>(null);
   const [matched, setMatched] = useState<Candidate | null>(null);
 
   const onSwipe = (id: string, dir: 'like' | 'pass') => {
     const card = candidates.find((c) => c.id === id) ?? null;
-    if (swipe(id, dir)) setMatched(card);
+    void swipe(id, dir).then((isMatch) => {
+      if (isMatch) setMatched(card);
+    });
   };
 
   return (
     <View style={styles.root}>
+      {error && (
+        <T style={{ color: C.accent, fontSize: 13, marginBottom: 8 }}>
+          {t.somethingWrong}: {error}
+        </T>
+      )}
       {candidates.length ? (
         <>
           <SwipeDeck cards={candidates} onSwipe={onSwipe} ref={deck} />
@@ -29,8 +36,8 @@ export default function Discover() {
         </>
       ) : (
         <View style={styles.empty}>
-          <T style={{ color: C.muted, textAlign: 'center' }}>{t.deckEmpty}</T>
-          <Button title={t.resetDeck} variant="secondary" onPress={resetDeck} />
+          <T style={{ color: C.muted, textAlign: 'center' }}>{kind === 'live' ? t.deckEmptyLive : t.deckEmpty}</T>
+          <Button title={kind === 'live' ? t.refresh : t.resetDeck} variant="secondary" onPress={resetDeck} />
         </View>
       )}
 

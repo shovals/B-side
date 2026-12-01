@@ -8,6 +8,7 @@ import { Button, C, LanguageToggle, T } from '../components/ui';
 import { useSpotifyLogin } from '../music/spotify';
 import { DEMO_ME_MUSIC } from '../data/demoUsers';
 import { pending } from '../data/pending';
+import { supabaseConfigured } from '../data/supabase';
 
 export default function Welcome() {
   const { me } = useStore();
@@ -18,6 +19,7 @@ export default function Welcome() {
     if (spotify.state.status === 'done') {
       pending.music = spotify.state.music;
       pending.name = spotify.state.displayName;
+      pending.target = supabaseConfigured ? 'live' : 'demo';
       router.push('/setup');
     }
   }, [spotify.state]);
@@ -27,7 +29,13 @@ export default function Welcome() {
   const tryDemo = () => {
     pending.music = DEMO_ME_MUSIC;
     pending.name = '';
+    pending.target = 'demo';
     router.push('/setup');
+  };
+
+  const pickManually = () => {
+    pending.target = supabaseConfigured ? 'live' : 'demo';
+    router.push('/pick');
   };
 
   return (
@@ -52,7 +60,8 @@ export default function Welcome() {
             {t.spotifyError}: {spotify.state.message}
           </T>
         )}
-        <Button title={t.tryDemo} variant="secondary" onPress={tryDemo} />
+        <Button title={t.pickArtists} variant="secondary" onPress={pickManually} />
+        <Button title={t.tryDemo} variant="ghost" onPress={tryDemo} />
       </View>
     </SafeAreaView>
   );

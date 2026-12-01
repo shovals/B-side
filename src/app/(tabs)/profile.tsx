@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useStore } from '../../data/store';
 import { useI18n } from '../../i18n/I18n';
@@ -23,7 +22,7 @@ export default function Profile() {
 
       <T style={styles.section}>{t.myMusic}</T>
       <T style={{ color: C.muted }}>
-        {t.source}: {me.music.source === 'spotify' ? t.sourceSpotify : t.sourceDemo}
+        {t.source}: {{ spotify: t.sourceSpotify, manual: t.sourceManual, demo: t.sourceDemo }[me.music.source]}
       </T>
       {me.music.lastPlayed && <NowPlaying label={t.lastPlayed} song={me.music.lastPlayed.name} artist={me.music.lastPlayed.artist} />}
 
@@ -35,10 +34,7 @@ export default function Profile() {
         title={t.logout}
         variant="ghost"
         style={{ marginTop: 24 }}
-        onPress={() => {
-          logout();
-          router.replace('/');
-        }}
+        onPress={() => void logout()}
       />
     </ScrollView>
   );

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useI18n } from '../i18n/I18n';
-import { useStore } from '../data/store';
+import { useSettings } from '../data/settings';
 
 export const C = {
   bg: '#0E0C14',
@@ -113,7 +113,7 @@ export function NowPlaying({ song, artist, label }: { song: string; artist: stri
 
 export function LanguageToggle() {
   const { t, lang } = useI18n();
-  const { setLang } = useStore();
+  const { setLang } = useSettings();
   return (
     <Pressable accessibilityRole="button" onPress={() => setLang(lang === 'he' ? 'en' : 'he')} style={styles.lang}>
       <Text style={styles.langText}>{t.language}</Text>

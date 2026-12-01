@@ -26,9 +26,11 @@ export default function Chat() {
   };
 
   const game = m.game;
-  const gameLabel = game?.done
-    ? t.gameDone(agreementCount(game.mine, game.theirs), game.questions.length)
-    : t.playGame;
+  const gameLabel = !game?.done
+    ? t.playGame
+    : game.theirs
+      ? t.gameDone(agreementCount(game.mine, game.theirs), game.questions.length)
+      : t.gameWaiting;
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: C.bg }}>

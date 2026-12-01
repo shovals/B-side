@@ -24,8 +24,20 @@ export default function Game() {
   // Goes back to the chat if we came from it, otherwise opens it.
   const goToChat = () => router.dismissTo({ pathname: '/match/[id]', params: { id } });
 
-  if (game.done) {
-    const n = agreementCount(game.mine, game.theirs);
+  const theirAnswers = game.theirs;
+  if (game.done && !theirAnswers) {
+    return (
+      <View style={[styles.root, { flex: 1, backgroundColor: C.bg, justifyContent: 'center' }]}>
+        <Stack.Screen options={{ title: t.gameTitle }} />
+        <Text style={{ fontSize: 48, textAlign: 'center' }}>⏳</Text>
+        <T style={{ textAlign: 'center', fontSize: 18 }}>{t.waitingFor(name)}</T>
+        <Button title={t.backToChat} onPress={goToChat} style={{ marginTop: 12 }} />
+      </View>
+    );
+  }
+
+  if (game.done && theirAnswers) {
+    const n = agreementCount(game.mine, theirAnswers);
     return (
       <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={styles.root}>
         <Stack.Screen options={{ title: t.gameResults }} />
@@ -41,7 +53,7 @@ export default function Game() {
         </View>
         {game.questions.map((q, i) => {
           const mine = game.mine[i] === 0 ? q.a : q.b;
-          const theirs = game.theirs[i] === 0 ? q.a : q.b;
+          const theirs = theirAnswers[i] === 0 ? q.a : q.b;
           const same = mine === theirs;
           return (
             <View key={i} style={[row, styles.resultRow]} accessibilityLabel={same ? t.agree : t.disagree}>

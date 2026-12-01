@@ -28,9 +28,12 @@ export default function Matches() {
         const p = profile(m.profileId);
         if (!p) return null;
         const lastMsg = [...m.messages].reverse().find((x) => x.from !== 'system');
-        const status = m.game?.done
-          ? t.gameDone(agreementCount(m.game.mine, m.game.theirs), m.game.questions.length)
-          : t.gameNotPlayed;
+        const g = m.game;
+        const status = !g?.done
+          ? t.gameNotPlayed
+          : g.theirs
+            ? t.gameDone(agreementCount(g.mine, g.theirs), g.questions.length)
+            : t.gameWaiting;
         return (
           <Pressable
             onPress={() => router.push({ pathname: '/match/[id]', params: { id: m.profileId } })}

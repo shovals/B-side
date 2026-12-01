@@ -6,6 +6,8 @@ B-Side is a dating app that matches people by their taste in music. This reposit
 - **Icebreaker:** while browsing profiles, you see the last song the other person played.
 - **This or That:** after a match, both people answer the same "band vs. band" questions and then compare answers.
 - **Chat:** matched users can talk to each other.
+- **Real users:** Supabase stores profiles, likes, matches, chat and game answers. Privacy is enforced in the database (RLS).
+- **No Spotify?** You can pick your artists by hand instead.
 - **Languages:** Hebrew (RTL) and English. You can switch between them instantly from the welcome screen or the profile screen.
 
 ## Running the app
@@ -23,7 +25,29 @@ npm run typecheck
 npm run lint
 ```
 
-Without Spotify setup, the **Try it without an account (demo)** button works. It loads a demo music profile and 16 fictional users.
+Without Supabase setup, everything runs in demo mode on the device. The **Try it without an account (demo)** button always uses 16 fictional users.
+
+## Setting up Supabase (real users)
+
+1. Copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (the publishable/anon key, **not** the secret/service_role key).
+2. In the dashboard, open **SQL Editor → New query**, paste all of `supabase/migrations/0001_init.sql`, and run it once.
+3. In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins**. Users get an account without email or password. It lives on their device, and deleting the app loses it.
+4. Restart `npm start`. To test matching, open the app in two different browsers or devices, create two profiles, and like each other.
+
+### Privacy rules (enforced by the database)
+
+| Who | Can see |
+|---|---|
+| Anyone signed in | Profiles (name, bio, artists, last played) |
+| Only you | Your own likes and passes. Nobody can tell they were liked until it's a match |
+| Only the two people in a match | The match, the chat, the game |
+| Only after both finish | The other person's "This or That" answers |
+
+Matches are created by the database (a trigger on mutual likes), never by the app. The rules are tested on a plain Postgres:
+
+```bash
+PGHOST=... PGUSER=postgres supabase/tests/run.sh
+```
 
 ## Connecting Spotify
 
@@ -39,7 +63,8 @@ Data the app reads: `user-top-read` (top artists and their genres), `user-read-r
 ```
 src/
   app/                 screens (Expo Router)
-    index.tsx          welcome: Spotify or demo
+    index.tsx          welcome: Spotify, pick artists, or demo
+    pick.tsx           pick artists by hand (no Spotify needed)
     setup.tsx          name and short bio
     (tabs)/discover    swipeable cards
     (tabs)/matches     list of matches
@@ -50,10 +75,16 @@ src/
     game.ts            question builder and demo answers (+ tests)
     genres.ts          maps fine-grained genres to broad families
   data/
-    store.tsx          local state; this is where a backend plugs in
+    store.tsx          the interface every screen uses
+    demoStore.tsx      demo mode: fictional users, on-device
+    liveStore.tsx      live mode: Supabase + realtime
+    supabase.ts        Supabase client
     catalog.ts         artists and classic matchups for the game
     demoUsers.ts       demo users
   music/spotify.ts     sign-in and API calls
+supabase/
+  migrations/          database schema and privacy rules
+  tests/               tests for the privacy rules
   i18n/                Hebrew/English text and direction handling
 ```
 
@@ -67,15 +98,15 @@ src/
 
 You can change the weights at the top of `src/lib/matching.ts`.
 
-## What isn't real yet (demo only)
+## Limitations
 
-- Everything is stored locally on the device. There is no server, so there are no real users.
-- In the demo, a like becomes a match according to a `likesMe` flag on each demo user.
-- The chat sends canned replies, and the other person's answers in the game are predicted from their taste.
+- Accounts are anonymous: there is no way to sign in on a second device yet.
+- In demo mode, replies and the other person's game answers are simulated.
+- Candidates are loaded in one batch (up to 500) and ranked on the phone. That's fine for a prototype, but needs server-side ranking at scale.
 
 ## Next steps
 
-1. Add a Supabase backend: sign-in, `profiles`/`likes`/`matches`/`messages` tables, and Realtime for the chat. All the actions are already in one place, `src/data/store.tsx`.
-2. Profile photos, plus reporting and blocking users. These are required before going live with real users.
+1. Profile photos (Supabase Storage), plus reporting and blocking users. These are required before going live with real users.
+2. Real sign-in (email or Spotify through Supabase Auth), so an account isn't tied to one device.
 3. Refresh the Spotify token and update the "last played" song periodically.
-4. A second music source (Last.fm or manual artist picking) as a fallback for Spotify.
+4. Push notifications for new matches and messages.

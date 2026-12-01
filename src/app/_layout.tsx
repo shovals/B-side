@@ -1,42 +1,68 @@
+import type { ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
-import { StoreProvider, useStore } from '../data/store';
+import { SettingsProvider, useSettings } from '../data/settings';
+import { useStore } from '../data/store';
+import { DemoStoreProvider } from '../data/demoStore';
+import { LiveStoreProvider } from '../data/liveStore';
+import { supabaseConfigured } from '../data/supabase';
 import { I18nProvider } from '../i18n/I18n';
 import { C } from '../components/ui';
 
-function Inner() {
-  const { lang, loaded } = useStore();
-  if (!loaded) {
-    return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.accent} />
-      </View>
-    );
-  }
+function Spinner() {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator color={C.accent} />
+    </View>
+  );
+}
+
+function DataLayer({ children }: { children: ReactNode }) {
+  const { mode, epoch } = useSettings();
+  // Remount on every mode change so the chosen store loads fresh.
+  const key = `${mode}-${epoch}`;
+  if (mode === 'live' && supabaseConfigured) return <LiveStoreProvider key={key}>{children}</LiveStoreProvider>;
+  return <DemoStoreProvider key={key}>{children}</DemoStoreProvider>;
+}
+
+function Screens() {
+  const { loaded } = useStore();
+  if (!loaded) return <Spinner />;
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: C.bg },
+        headerTintColor: C.text,
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: C.bg },
+      }}
+    >
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="setup" options={{ headerShown: false }} />
+      <Stack.Screen name="pick" options={{ headerShown: false }} />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+    </Stack>
+  );
+}
+
+function Root() {
+  const { loaded, lang } = useSettings();
+  if (!loaded) return <Spinner />;
   return (
     <I18nProvider lang={lang}>
       <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: C.bg },
-          headerTintColor: C.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: C.bg },
-        }}
-      >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="setup" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      </Stack>
+      <DataLayer>
+        <Screens />
+      </DataLayer>
     </I18nProvider>
   );
 }
 
 export default function RootLayout() {
   return (
-    <StoreProvider>
-      <Inner />
-    </StoreProvider>
+    <SettingsProvider>
+      <Root />
+    </SettingsProvider>
   );
 }

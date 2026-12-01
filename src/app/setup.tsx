@@ -1,25 +1,41 @@
 import { useState } from 'react';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useStore } from '../data/store';
+import { AVATAR_COLORS } from '../data/store';
+import { useSettings } from '../data/settings';
+import { saveDemoMe } from '../data/demoStore';
+import { createLiveProfile } from '../data/liveStore';
 import { useI18n } from '../i18n/I18n';
 import { Button, C, Chips, NowPlaying, T } from '../components/ui';
 import { pending } from '../data/pending';
 
 export default function Setup() {
-  const { setMe } = useStore();
+  const { setMode } = useSettings();
   const { t, text } = useI18n();
   const [name, setName] = useState(pending.name);
   const [bio, setBio] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [color] = useState(() => AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]);
 
   const music = pending.music;
   if (!music) return <Redirect href="/" />;
 
-  const done = () => {
-    setMe({ name: name.trim(), bio: bio.trim(), music });
-    pending.music = null;
-    router.replace('/discover');
+  // Switching the mode reloads the data layer, and the welcome screen then sends us to Discover.
+  const done = async () => {
+    const me = { name: name.trim(), bio: bio.trim(), color, music };
+    setSaving(true);
+    setError(null);
+    try {
+      if (pending.target === 'live') await createLiveProfile(me);
+      else await saveDemoMe(me);
+      pending.music = null;
+      setMode(pending.target);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setSaving(false);
+    }
   };
 
   return (
@@ -50,7 +66,12 @@ export default function Setup() {
         {music.lastPlayed && <NowPlaying label={t.lastPlayed} song={music.lastPlayed.name} artist={music.lastPlayed.artist} />}
 
         <View style={{ flex: 1 }} />
-        <Button title={t.continue} onPress={done} disabled={!name.trim()} />
+        {error && (
+          <T style={{ color: C.accent }}>
+            {t.somethingWrong}: {error}
+          </T>
+        )}
+        <Button title={t.continue} onPress={done} disabled={!name.trim()} loading={saving} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
