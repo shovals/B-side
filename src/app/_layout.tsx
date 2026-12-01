@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, I18nManager, Platform, View } from 'react-native';
 import { SettingsProvider, useSettings } from '../data/settings';
 import { useStore } from '../data/store';
 import { DemoStoreProvider } from '../data/demoStore';
@@ -9,6 +9,14 @@ import { LiveStoreProvider } from '../data/liveStore';
 import { supabaseConfigured } from '../data/supabase';
 import { I18nProvider } from '../i18n/I18n';
 import { C } from '../components/ui';
+
+// The app mirrors its own layout per language (see src/i18n). Stop the OS from also
+// mirroring it on phones set to Hebrew, which would flip everything back.
+// The OS setting takes effect from the next launch if it was on.
+if (Platform.OS !== 'web') {
+  I18nManager.allowRTL(false);
+  I18nManager.forceRTL(false);
+}
 
 function Spinner() {
   return (
