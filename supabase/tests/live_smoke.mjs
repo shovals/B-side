@@ -29,7 +29,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function user(name, artists) {
   const c = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data } = must(await c.auth.signInAnonymously(), `sign in ${name}`);
+  const data = must(await c.auth.signInAnonymously(), `sign in ${name}`);
   const id = data.user.id;
   must(
     await c.from('profiles').insert({
