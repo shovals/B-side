@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useI18n } from '../i18n/I18n';
 import { useSettings } from '../data/settings';
 
@@ -118,6 +118,18 @@ export function Loading() {
     <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
       <Stack.Screen options={{ title: '' }} />
       <ActivityIndicator color={C.accent} />
+    </View>
+  );
+}
+
+/** For a chat/game whose match is gone (blocked, reported, or the other side left). */
+export function Unavailable() {
+  const { t } = useI18n();
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
+      <Stack.Screen options={{ title: '' }} />
+      <T style={{ color: C.muted, textAlign: 'center' }}>{t.conversationGone}</T>
+      <Button title={t.back} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/matches'))} />
     </View>
   );
 }

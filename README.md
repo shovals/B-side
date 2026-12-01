@@ -42,7 +42,7 @@ The Supabase URL and publishable key are baked into the build at export time.
 ## Setting up Supabase (real users)
 
 1. Copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (the publishable/anon key, **not** the secret/service_role key).
-2. In the dashboard, open **SQL Editor → New query** and run each file in `supabase/migrations/` once, in order (`0001_init.sql`, then `0002_grants.sql`).
+2. In the dashboard, open **SQL Editor → New query** and run each file in `supabase/migrations/` once, in order (`0001_init.sql`, `0002_grants.sql`, `0003_safety.sql`).
 3. In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins**. Users get an account without email or password. It lives on their device, and deleting the app loses it.
 4. Restart `npm start`. To test matching, open the app in two different browsers or devices, create two profiles, and like each other.
 
@@ -54,6 +54,8 @@ The Supabase URL and publishable key are baked into the build at export time.
 | Only you | Your own likes and passes. Nobody can tell they were liked until it's a match |
 | Only the two people in a match | The match, the chat, the game |
 | Only after both finish | The other person's "This or That" answers |
+| Nobody, across a block | Either person's profile, likes, match or chat |
+| Only the reporter (and you, the admin) | A report |
 
 Matches are created by the database (a trigger on mutual likes), never by the app. The rules are tested on a plain Postgres:
 
@@ -61,6 +63,28 @@ Matches are created by the database (a trigger on mutual likes), never by the ap
 PGHOST=... PGUSER=postgres supabase/tests/run.sh   # privacy rules on a scratch Postgres
 node supabase/tests/live_smoke.mjs                 # end-to-end against your real project
 ```
+
+## Reports and blocks
+
+- **Block** (⋯ on a card or in a chat): both people disappear for each other, and any match and chat between them is deleted.
+- **Report**: pick a reason, plus optional details. Reporting also blocks. The server attaches the last 50 messages between the two as evidence, so the chat can be reviewed even after it's deleted. Reporters can't add or remove evidence.
+- **Automatic suspension**: when 3 different people have open reports against someone, their profile is hidden from everyone until you review it.
+
+### Reviewing reports (admin)
+
+In the Supabase dashboard, open **Table Editor → `reports_overview`**: newest reports, both names, the reason, how many people reported that person, and the evidence. App users can't read this view.
+
+```sql
+-- Act on a report: keep the person suspended
+update reports set status = 'actioned' where id = '<report_id>';
+update profiles set suspended = true where id = '<reported_id>';
+
+-- Dismiss it and restore the profile (if it was suspended)
+update reports set status = 'dismissed' where id = '<report_id>';
+update profiles set suspended = false where id = '<reported_id>';
+```
+
+Only *open* reports count toward the automatic suspension, so dismissing reports also stops them adding up.
 
 ## Connecting Spotify
 

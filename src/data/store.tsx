@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Match, MusicProfile, Profile } from '../lib/types';
+import type { Match, MusicProfile, Profile, ReportReason } from '../lib/types';
 import type { MatchResult } from '../lib/matching';
 
 /**
@@ -30,6 +30,13 @@ export type Store = {
   sendMessage: (profileId: string, text: string) => void;
   startGame: (profileId: string) => void;
   answerGame: (profileId: string, choice: 0 | 1) => void;
+  /** People I blocked (shown in Profile, so they can be unblocked). */
+  blocked: { id: string; name: string }[];
+  /** Hides each of us from the other and removes any match and chat between us. */
+  block: (profileId: string) => Promise<void>;
+  /** Files a report (with the recent chat as evidence, server-side) and blocks. */
+  report: (profileId: string, reason: ReportReason, details: string) => Promise<void>;
+  unblock: (profileId: string) => Promise<void>;
   /** Deletes the profile and its data, then returns to the welcome screen. */
   logout: () => Promise<void>;
 };

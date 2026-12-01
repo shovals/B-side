@@ -13,12 +13,13 @@ import { StoreContext, type Candidate, type Me, type Store } from './store';
 
 type State = {
   me: Me | null;
+  blocked: Record<string, string>; // id → name
   swiped: Record<string, 'like' | 'pass'>;
   matches: Record<string, Match>;
 };
 
 const KEY = 'bside:demo';
-const initial: State = { me: null, swiped: {}, matches: {} };
+const initial: State = { me: null, blocked: {}, swiped: {}, matches: {} };
 
 export async function saveDemoMe(me: Me) {
   await AsyncStorage.setItem(KEY, JSON.stringify({ ...initial, me }));
@@ -69,8 +70,23 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     error: null,
     me: state.me,
     matches: state.matches,
-    candidates: scored.filter((c) => !state.swiped[c.id]),
-    profile: (id) => scored.find((c) => c.id === id),
+    candidates: scored.filter((c) => !state.swiped[c.id] && !state.blocked[c.id]),
+    profile: (id) => (state.blocked[id] ? undefined : scored.find((c) => c.id === id)),
+    blocked: Object.entries(state.blocked).map(([id, name]) => ({ id, name })),
+    block: async (id) => {
+      const p = scored.find((c) => c.id === id);
+      setState((s) => {
+        const { [id]: _, ...matches } = s.matches;
+        return { ...s, matches, blocked: { ...s.blocked, [id]: p ? p.name[lang] : '' } };
+      });
+    },
+    // Demo mode has no moderator; a report just blocks.
+    report: async (id) => store.block(id),
+    unblock: async (id) =>
+      setState((s) => {
+        const { [id]: _, ...blocked } = s.blocked;
+        return { ...s, blocked };
+      }),
     swipe: async (id, dir) => {
       const isMatch = dir === 'like' && !!DEMO_USERS.find((u) => u.id === id)?.likesMe;
       setState((s) => ({

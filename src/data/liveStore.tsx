@@ -66,20 +66,42 @@ type State = {
   games: Record<string, GameQuestion[]>; // by match id
   answers: Record<string, Record<string, Choice[]>>; // match id → user id → answers
   progress: Record<string, Choice[]>; // my unfinished answers, by match id
+  blocked: Record<string, string>; // people I blocked: id → name
+  // Bookkeeping for merging loads (keys are 'p:<profile>', 'm:<match>', 'b:<blocked>'):
+  addedAt: Record<string, number>; // when something was added outside a load
+  goneAt: Record<string, number>; // when something was removed (block, unblock, unmatch)
 };
 
-const empty: State = { myId: null, me: null, profiles: {}, swiped: {}, matches: {}, messages: {}, games: {}, answers: {}, progress: {} };
+const empty: State = {
+  myId: null, me: null, profiles: {}, swiped: {}, matches: {}, messages: {}, games: {}, answers: {}, progress: {},
+  blocked: {}, addedAt: {}, goneAt: {},
+};
 
 const addUnique = (list: MessageRow[] = [], row: MessageRow) =>
   list.some((m) => m.id === row.id) ? list : [...list, row].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
 /**
+ * For things that can come and go (profiles, matches, blocks): the snapshot is the truth,
+ * except for changes we made after the load started, which it can't know about yet.
+ */
+function mergeMap<T>(prev: State, prevMap: Record<string, T>, nextMap: Record<string, T>, prefix: string, startedAt: number) {
+  const out: Record<string, T> = {};
+  for (const [id, v] of Object.entries(nextMap)) {
+    if (!((prev.goneAt[prefix + id] ?? 0) > startedAt)) out[id] = v;
+  }
+  for (const [id, v] of Object.entries(prevMap)) {
+    if (!(id in out) && (prev.addedAt[prefix + id] ?? 0) > startedAt) out[id] = v;
+  }
+  return out;
+}
+
+/**
  * Folds a server snapshot into the current state instead of replacing it.
  * A snapshot can be older than what we already know: a load may start before a
- * like/match/message and finish after it. Swipes, matches, messages and answers
- * are never removed in this app, so a union is always correct.
+ * like/match/block and finish after it. Swipes, messages and answers only ever
+ * grow, so those are a union; profiles, matches and blocks use mergeMap.
  */
-function mergeSnapshot(prev: State, next: State): State {
+function mergeSnapshot(prev: State, next: State, startedAt: number): State {
   if (prev.myId !== next.myId) return next; // different user: start over
   const messages = { ...prev.messages };
   for (const [id, rows] of Object.entries(next.messages)) for (const r of rows) messages[id] = addUnique(messages[id], r);
@@ -88,13 +110,16 @@ function mergeSnapshot(prev: State, next: State): State {
   return {
     myId: next.myId,
     me: next.me,
-    profiles: { ...prev.profiles, ...next.profiles },
+    profiles: mergeMap(prev, prev.profiles, next.profiles, 'p:', startedAt),
     swiped: { ...next.swiped, ...prev.swiped },
-    matches: { ...prev.matches, ...next.matches },
+    matches: mergeMap(prev, prev.matches, next.matches, 'm:', startedAt),
     messages,
     games: { ...prev.games, ...next.games },
     answers,
     progress: prev.progress,
+    blocked: mergeMap(prev, prev.blocked, next.blocked, 'b:', startedAt),
+    addedAt: prev.addedAt,
+    goneAt: prev.goneAt,
   };
 }
 
@@ -112,6 +137,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async () => {
     const client = sb();
+    const startedAt = Date.now();
     try {
       const { data: { session } } = await client.auth.getSession();
       if (!session) {
@@ -119,15 +145,16 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
       const myId = session.user.id;
-      const [profiles, likes, matches, messages, games, answers] = await Promise.all([
+      const [profiles, likes, matches, messages, games, answers, blocks] = await Promise.all([
         client.from('profiles').select('*').limit(500),
         client.from('likes').select('likee'),
         client.from('matches').select('*'),
         client.from('messages').select('*').order('created_at'),
         client.from('games').select('*'),
         client.from('game_answers').select('*'),
+        client.from('blocks').select('blocked, blocked_name'),
       ]);
-      const err = [profiles, likes, matches, messages, games, answers].find((r) => r.error)?.error;
+      const err = [profiles, likes, matches, messages, games, answers, blocks].find((r) => r.error)?.error;
       if (err) throw err;
 
       const rows = (profiles.data ?? []) as ProfileRow[];
@@ -143,7 +170,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       for (const m of (messages.data ?? []) as MessageRow[]) next.messages[m.match_id] = addUnique(next.messages[m.match_id], m);
       for (const g of (games.data ?? []) as GameRow[]) next.games[g.match_id] = g.questions;
       for (const a of (answers.data ?? []) as AnswerRow[]) next.answers[a.match_id] = { ...next.answers[a.match_id], [a.user_id]: a.answers };
-      setS((prev) => mergeSnapshot(prev, next));
+      for (const b of blocks.data ?? []) next.blocked[b.blocked] = b.blocked_name;
+      setS((prev) => mergeSnapshot(prev, next, startedAt));
       setError(null);
     } catch (e) {
       fail(e);
@@ -168,17 +196,40 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
 
   const fetchProfile = useCallback(async (id: string) => {
     const { data } = await sb().from('profiles').select('*').eq('id', id).maybeSingle();
-    if (data) setS((x) => ({ ...x, profiles: { ...x.profiles, [id]: toProfile(data as ProfileRow) } }));
+    if (data) {
+      setS((x) => ({
+        ...x,
+        profiles: { ...x.profiles, [id]: toProfile(data as ProfileRow) },
+        addedAt: { ...x.addedAt, [`p:${id}`]: Date.now() },
+      }));
+    }
   }, []);
 
   const addMatch = useCallback(
     (m: MatchRow, myId: string) => {
-      setS((x) => ({ ...x, matches: { ...x.matches, [m.id]: m } }));
+      setS((x) => ({ ...x, matches: { ...x.matches, [m.id]: m }, addedAt: { ...x.addedAt, [`m:${m.id}`]: Date.now() } }));
       const other = m.user_a === myId ? m.user_b : m.user_a;
       void fetchProfile(other);
     },
     [fetchProfile],
   );
+
+  /** Removes a person and any match with them from local state (after a block, either way). */
+  const forget = useCallback((profileId: string, blockedName?: string) => {
+    const now = Date.now();
+    setS((x) => {
+      const goneAt = { ...x.goneAt, [`p:${profileId}`]: now };
+      const matches: Record<string, MatchRow> = {};
+      for (const [mid, m] of Object.entries(x.matches)) {
+        if (m.user_a === profileId || m.user_b === profileId) goneAt[`m:${mid}`] = now;
+        else matches[mid] = m;
+      }
+      const { [profileId]: _, ...profiles } = x.profiles;
+      const blocked = blockedName === undefined ? x.blocked : { ...x.blocked, [profileId]: blockedName };
+      const addedAt = blockedName === undefined ? x.addedAt : { ...x.addedAt, [`b:${profileId}`]: now };
+      return { ...x, profiles, matches, blocked, goneAt, addedAt };
+    });
+  }, []);
 
   const refreshAnswers = useCallback(async (matchId: string) => {
     const { data, error: e } = await sb().from('game_answers').select('*').eq('match_id', matchId);
@@ -200,6 +251,16 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         setS((x) => ({ ...x, messages: { ...x.messages, [m.match_id]: addUnique(x.messages[m.match_id], m) } }));
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'matches' }, (p) => addMatch(p.new as MatchRow, myId))
+      // Deletes carry only the id. Removing an id we don't have is a no-op.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches' }, (p) => {
+        const id = (p.old as { id?: string }).id;
+        if (!id) return;
+        setS((x) => {
+          if (!x.matches[id]) return x;
+          const { [id]: _, ...matches } = x.matches;
+          return { ...x, matches, goneAt: { ...x.goneAt, [`m:${id}`]: Date.now() } };
+        });
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_answers' }, (p) => {
         void refreshAnswers((p.new as AnswerRow).match_id);
       })
@@ -271,6 +332,11 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       setS((x) => ({ ...x, swiped: { ...x.swiped, [id]: true } }));
       const client = sb();
       const { error: e } = await client.from('likes').insert({ liker: myId, likee: id, kind: dir });
+      if (e?.code === '42501') {
+        // Refused by the block rule: they blocked me since my deck loaded. Quietly drop them.
+        forget(id);
+        return false;
+      }
       if (e && e.code !== '23505') {
         fail(e);
         setS((x) => {
@@ -288,6 +354,41 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     },
 
     resetDeck: () => void load(),
+
+    blocked: Object.entries(s.blocked).map(([id, name]) => ({ id, name })),
+
+    block: async (profileId) => {
+      if (!s.myId) return;
+      const name = s.profiles[profileId]?.name.he ?? '';
+      const { error: e } = await sb().from('blocks').insert({ blocker: s.myId, blocked: profileId, blocked_name: name });
+      if (e && e.code !== '23505') return fail(e);
+      forget(profileId, name);
+    },
+
+    report: async (profileId, reason, details) => {
+      if (!s.myId) return;
+      const name = s.profiles[profileId]?.name.he ?? '';
+      // The server attaches the evidence and blocks (see 0003_safety.sql).
+      const { error: e } = await sb()
+        .from('reports')
+        .insert({ reporter: s.myId, reported: profileId, reason, details: details.trim() });
+      if (e) {
+        fail(e);
+        throw e;
+      }
+      forget(profileId, name);
+    },
+
+    unblock: async (profileId) => {
+      if (!s.myId) return;
+      const { error: e } = await sb().from('blocks').delete().eq('blocker', s.myId).eq('blocked', profileId);
+      if (e) return fail(e);
+      setS((x) => {
+        const { [profileId]: _, ...blocked } = x.blocked;
+        return { ...x, blocked, goneAt: { ...x.goneAt, [`b:${profileId}`]: Date.now() } };
+      });
+      void load(); // brings their profile back
+    },
 
     sendMessage: (profileId, text) => {
       const m = matchFor(profileId);

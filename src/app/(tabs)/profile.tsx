@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/I18n';
 import { Avatar, Button, C, Chips, LanguageToggle, NowPlaying, T } from '../../components/ui';
 
 export default function Profile() {
-  const { me, logout } = useStore();
+  const { me, logout, blocked, unblock } = useStore();
   const { t, row } = useI18n();
   if (!me) return null;
   const genres = [...new Set(me.music.topArtists.flatMap((a) => a.genres))];
@@ -30,6 +30,18 @@ export default function Profile() {
       <Chips items={me.music.topArtists.map((a) => a.name)} max={20} tone="accent" />
       {genres.length > 0 && <Chips items={genres} max={20} />}
 
+      {blocked.length > 0 && (
+        <>
+          <T style={styles.section}>{t.blockedUsers}</T>
+          {blocked.map((b) => (
+            <View key={b.id} style={[row, styles.blockedRow]}>
+              <T style={{ flex: 1 }}>{b.name || '—'}</T>
+              <Button title={t.unblock} variant="secondary" onPress={() => void unblock(b.id)} style={styles.unblockBtn} />
+            </View>
+          ))}
+        </>
+      )}
+
       <Button
         title={t.logout}
         variant="ghost"
@@ -43,5 +55,7 @@ export default function Profile() {
 const styles = StyleSheet.create({
   root: { padding: 20, gap: 14 },
   name: { fontSize: 24, fontWeight: '800' },
+  blockedRow: { alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 12, padding: 10 },
+  unblockBtn: { paddingVertical: 8, minHeight: 0 },
   section: { fontSize: 13, color: C.muted, fontWeight: '700', textTransform: 'uppercase', marginTop: 10 },
 });

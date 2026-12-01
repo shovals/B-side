@@ -1,5 +1,8 @@
 export type Lang = 'he' | 'en';
 
+export const REPORT_REASONS = ['fake', 'inappropriate', 'harassment', 'underage', 'spam', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
 /** Text that has a Hebrew and an English version. */
 export type Localized = { he: string; en: string };
 

@@ -101,6 +101,37 @@ try {
   ok(live.match, 'B got the new match in realtime');
   ok(live.message === 'hi from A' || live.message?.includes('agree'), 'B got chat messages in realtime');
   await B.c.removeChannel(ch);
+
+  // ── Blocking and reporting (0003_safety.sql) ──
+  const gone = { match: false };
+  const chA = A.c
+    .channel('smoke-safety')
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches' }, (p) => {
+      if (p.old?.id === match.id) gone.match = true;
+    })
+    .subscribe();
+  await sleep(2500);
+
+  must(await B.c.from('reports').insert({ reporter: B.id, reported: A.id, reason: 'harassment', details: 'smoke test' }), 'B reports A');
+  ok((must(await B.c.from('reports').select('*'), 'own reports')).length === 1, 'B sees their own report');
+  ok((must(await A.c.from('reports').select('*'), 'A reports')).length === 0, 'A cannot see the report about them');
+  ok((must(await B.c.from('blocks').select('*'), 'B blocks')).length === 1, 'reporting also blocked A');
+  ok((must(await A.c.from('matches').select('*'), 'A matches')).length === 0, 'the match is gone for A');
+  ok((must(await A.c.from('messages').select('*'), 'A msgs')).length === 0, 'and the chat with it');
+  ok((must(await A.c.from('profiles').select('id').eq('id', B.id), 'A sees B')).length === 0, 'A no longer sees B');
+  ok((must(await B.c.from('profiles').select('id').eq('id', A.id), 'B sees A')).length === 0, 'B no longer sees A');
+  const relike = await A.c.from('likes').insert({ liker: A.id, likee: C.id, kind: 'like' });
+  ok(!relike.error, 'A can still like other people');
+  const susp = await A.c.from('profiles').update({ suspended: true }).eq('id', A.id);
+  ok(!!susp.error, 'users cannot change their own suspended flag');
+  const admin = await A.c.from('reports_overview').select('*');
+  ok(!!admin.error, 'app users cannot read the admin view');
+  await sleep(2500);
+  ok(gone.match, 'A was told in realtime that the match is gone');
+  await A.c.removeChannel(chA);
+
+  must(await B.c.from('blocks').delete().eq('blocker', B.id).eq('blocked', A.id), 'B unblocks A');
+  ok((must(await B.c.from('profiles').select('id').eq('id', A.id), 'B sees A again')).length === 1, 'after unblocking, B sees A again');
 } finally {
   let removed = 0;
   for (const u of [A, B, C]) {

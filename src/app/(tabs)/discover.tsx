@@ -5,12 +5,21 @@ import { useStore, type Candidate } from '../../data/store';
 import { useI18n } from '../../i18n/I18n';
 import { SwipeDeck, type SwipeDeckHandle } from '../../components/SwipeDeck';
 import { Avatar, Button, C, T } from '../../components/ui';
+import { SafetySheet } from '../../components/SafetySheet';
 
 export default function Discover() {
   const { candidates, swipe, resetDeck, me, kind, error } = useStore();
   const { t, loc, row } = useI18n();
   const deck = useRef<SwipeDeckHandle | null>(null);
   const [matched, setMatched] = useState<Candidate | null>(null);
+  // The sheet stays mounted and only toggles `visible`: unmounting a Modal mid-animation
+  // leaves a stray copy behind on web. `safetyTarget` keeps the name while it fades out.
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const [safetyTarget, setSafetyTarget] = useState<Candidate | null>(null);
+  const openSafety = (c: Candidate) => {
+    setSafetyTarget(c);
+    setSafetyOpen(true);
+  };
 
   // In live mode, look for people who joined since the last load whenever this tab is opened.
   useFocusEffect(
@@ -36,7 +45,7 @@ export default function Discover() {
       )}
       {candidates.length ? (
         <>
-          <SwipeDeck cards={candidates} onSwipe={onSwipe} ref={deck} />
+          <SwipeDeck cards={candidates} onSwipe={onSwipe} onMore={openSafety} ref={deck} />
           <View style={[row, styles.actions]}>
             <RoundBtn label="✕" color={C.bad} a11y={t.pass} onPress={() => deck.current?.swipe('pass')} />
             <RoundBtn label="♥" color={C.accent} a11y={t.like} onPress={() => deck.current?.swipe('like')} />
@@ -48,6 +57,13 @@ export default function Discover() {
           <Button title={kind === 'live' ? t.refresh : t.resetDeck} variant="secondary" onPress={resetDeck} />
         </View>
       )}
+
+      <SafetySheet
+        visible={safetyOpen}
+        profileId={safetyTarget?.id ?? ''}
+        name={safetyTarget ? loc(safetyTarget.name) : ''}
+        onClose={() => setSafetyOpen(false)}
+      />
 
       <Modal visible={!!matched} transparent animationType="fade" onRequestClose={() => setMatched(null)}>
         {matched && (

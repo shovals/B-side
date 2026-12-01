@@ -1,5 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, Pressable, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Candidate } from '../data/store';
 import { useI18n } from '../i18n/I18n';
 import { Avatar, C, Chips, NowPlaying, T } from './ui';
@@ -12,10 +12,13 @@ export type SwipeDeckHandle = { swipe: (dir: 'like' | 'pass') => void };
 export function SwipeDeck({
   cards,
   onSwipe,
+  onMore,
   ref,
 }: {
   cards: Candidate[];
   onSwipe: (id: string, dir: 'like' | 'pass') => void;
+  /** Opens report/block for the top card. */
+  onMore?: (c: Candidate) => void;
   ref?: React.Ref<SwipeDeckHandle>;
 }) {
   const { width } = useWindowDimensions();
@@ -58,7 +61,7 @@ export function SwipeDeck({
         {...responder.pan.panHandlers}
         style={[styles.card, { transform: [{ translateX: pos.x }, { translateY: pos.y }, { rotate: anim.rotate }] }]}
       >
-        <CardBody c={top} />
+        <CardBody c={top} onMore={onMore} />
         <Animated.View style={[styles.stamp, styles.stampLike, { opacity: anim.like }]} pointerEvents="none">
           <Text style={[styles.stampText, { color: C.good }]}>LIKE</Text>
         </Animated.View>
@@ -101,7 +104,7 @@ function createSwipeResponder(pos: Animated.ValueXY, latest: Latest) {
   return { pan, fling };
 }
 
-function CardBody({ c }: { c: Candidate }) {
+function CardBody({ c, onMore }: { c: Candidate; onMore?: (c: Candidate) => void }) {
   const { t, loc, row } = useI18n();
   const name = loc(c.name);
   return (
@@ -115,6 +118,17 @@ function CardBody({ c }: { c: Candidate }) {
           </T>
           <T style={styles.bio}>{loc(c.bio)}</T>
         </View>
+        {onMore && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.moreOptions}
+            hitSlop={12}
+            onPress={() => onMore(c)}
+            style={({ pressed }) => [styles.more, pressed && { opacity: 0.5 }]}
+          >
+            <Text style={styles.moreText}>⋯</Text>
+          </Pressable>
+        )}
       </View>
 
       <View style={[row, styles.score]}>
@@ -168,4 +182,6 @@ const styles = StyleSheet.create({
   stampLike: { left: 24, borderColor: C.good, transform: [{ rotate: '-14deg' }] },
   stampPass: { right: 24, borderColor: C.accent, transform: [{ rotate: '14deg' }] },
   stampText: { fontSize: 28, fontWeight: '900' },
+  more: { alignSelf: 'flex-start', paddingHorizontal: 6 },
+  moreText: { color: C.muted, fontSize: 26, fontWeight: '900', lineHeight: 26 },
 });
