@@ -15,7 +15,7 @@ const discovery = {
   tokenEndpoint: 'https://accounts.spotify.com/api/token',
 };
 
-export const spotifyRedirectUri = AuthSession.makeRedirectUri({ scheme: 'mixtape', path: 'callback' });
+export const spotifyRedirectUri = AuthSession.makeRedirectUri({ scheme: 'bside', path: 'callback' });
 
 type LoginState =
   | { status: 'idle' }

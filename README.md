@@ -1,6 +1,6 @@
-# Mixtape (working name)
+# B-Side
 
-Mixtape is a dating app that matches people by their taste in music. This repository holds the prototype.
+B-Side is a dating app that matches people by their taste in music. This repository holds the prototype.
 
 - **Matching:** the app reads each user's top artists and genres from Spotify and computes a match percentage.
 - **Icebreaker:** while browsing profiles, you see the last song the other person played.
@@ -28,7 +28,7 @@ Without Spotify setup, the **Try it without an account (demo)** button works. It
 ## Connecting Spotify
 
 1. Go to https://developer.spotify.com/dashboard and create an app. The free account you already have is enough.
-2. Under **Redirect URIs**, add the address the app prints. For a native build it is `mixtape://callback`. For the browser it is the local server address plus `/callback`. Spotify does not accept `localhost`; use `127.0.0.1` instead.
+2. Under **Redirect URIs**, add the address the app prints. For a native build it is `bside://callback`. For the browser it is the local server address plus `/callback`. Spotify does not accept `localhost`; use `127.0.0.1` instead.
 3. Copy the Client ID into `.env` (see `.env.example`). The app uses PKCE, so there is **no** client secret.
 4. In Development Mode, only users you add manually under *User Management* can sign in. To open the app to the public you need Spotify's approval (Extended Quota), which has strict requirements. That is why the music source is kept separate from the rest of the code.
 

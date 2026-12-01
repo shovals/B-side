@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Mixtape",
-    "slug": "mixtape",
+    "name": "B-Side",
+    "slug": "b-side",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.example.mixtape"
+      "bundleIdentifier": "com.example.bside"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.example.mixtape"
+      "package": "com.example.bside"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -30,6 +30,6 @@
       "expo-web-browser",
       "expo-image"
     ],
-    "scheme": "mixtape"
+    "scheme": "bside"
   }
 }

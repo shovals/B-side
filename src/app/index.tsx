@@ -36,7 +36,7 @@ export default function Welcome() {
         <LanguageToggle />
       </View>
       <View style={styles.hero}>
-        <Text style={styles.logo}>◉ Mixtape</Text>
+        <Text style={styles.logo}>◉ B-Side</Text>
         <T style={styles.tagline}>{t.tagline}</T>
       </View>
       <View style={{ gap: 12 }}>

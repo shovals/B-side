@@ -22,7 +22,7 @@ type State = {
   matches: Record<string, Match>;
 };
 
-const KEY = 'mixtape:v1';
+const KEY = 'bside:v1';
 const initial: State = { lang: 'he', me: null, swiped: {}, matches: {} };
 
 export type Candidate = Profile & { match: MatchResult };
