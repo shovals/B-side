@@ -7,5 +7,5 @@ db="bside_test_$$"
 createdb "$db"
 trap 'dropdb --if-exists "$db"' EXIT
 psql -q -v ON_ERROR_STOP=1 -d "$db" -f shim.sql
-psql -q -v ON_ERROR_STOP=1 -d "$db" -f ../migrations/0001_init.sql
+for f in ../migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$f"; done
 psql -q -t -v ON_ERROR_STOP=1 -d "$db" -f rls_test.sql 2>&1 | grep -E "ok |FAIL|PASSED|ERROR"

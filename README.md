@@ -30,7 +30,7 @@ Without Supabase setup, everything runs in demo mode on the device. The **Try it
 ## Setting up Supabase (real users)
 
 1. Copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (the publishable/anon key, **not** the secret/service_role key).
-2. In the dashboard, open **SQL Editor → New query**, paste all of `supabase/migrations/0001_init.sql`, and run it once.
+2. In the dashboard, open **SQL Editor → New query** and run each file in `supabase/migrations/` once, in order (`0001_init.sql`, then `0002_grants.sql`).
 3. In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins**. Users get an account without email or password. It lives on their device, and deleting the app loses it.
 4. Restart `npm start`. To test matching, open the app in two different browsers or devices, create two profiles, and like each other.
 
@@ -46,7 +46,8 @@ Without Supabase setup, everything runs in demo mode on the device. The **Try it
 Matches are created by the database (a trigger on mutual likes), never by the app. The rules are tested on a plain Postgres:
 
 ```bash
-PGHOST=... PGUSER=postgres supabase/tests/run.sh
+PGHOST=... PGUSER=postgres supabase/tests/run.sh   # privacy rules on a scratch Postgres
+node supabase/tests/live_smoke.mjs                 # end-to-end against your real project
 ```
 
 ## Connecting Spotify
