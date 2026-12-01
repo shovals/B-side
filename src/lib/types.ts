@@ -1,0 +1,59 @@
+export type Lang = 'he' | 'en';
+
+/** Text that has a Hebrew and an English version. */
+export type Localized = { he: string; en: string };
+
+export type Artist = {
+  id: string;
+  name: string;
+  /** Fine-grained genres, as Spotify reports them (e.g. "indie rock", "israeli pop"). */
+  genres: string[];
+};
+
+export type Track = {
+  name: string;
+  artist: string;
+  /** ISO timestamp of when it was played. */
+  playedAt?: string;
+};
+
+export type MusicProfile = {
+  /** Most-listened artists, best first. Rank matters for matching. */
+  topArtists: Artist[];
+  lastPlayed: Track | null;
+  source: 'spotify' | 'demo';
+};
+
+export type Profile = {
+  id: string;
+  name: Localized;
+  age?: number;
+  bio: Localized;
+  /** Avatar background color (we don't use photos in the prototype). */
+  color: string;
+  music: MusicProfile;
+};
+
+export type Message = {
+  id: string;
+  from: 'me' | 'them' | 'system';
+  text: string;
+  at: number;
+};
+
+export type GameQuestion = { a: string; b: string };
+
+export type GameState = {
+  questions: GameQuestion[];
+  /** Index of the chosen option per question: 0 = a, 1 = b. */
+  mine: (0 | 1)[];
+  theirs: (0 | 1)[];
+  done: boolean;
+};
+
+export type Match = {
+  profileId: string;
+  createdAt: number;
+  messages: Message[];
+  game: GameState | null;
+};
