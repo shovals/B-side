@@ -104,6 +104,26 @@ const pages = [];
   log('Dana got Yoni\'s reply');
   await dana.screenshot({ path: `${S}/live-5-chat.png` });
 
+  // Yoni blocks Dana from the chat; Dana's chat closes and the match disappears, in realtime.
+  await yoni.getByRole('button', { name: 'אפשרויות נוספות' }).locator('visible=true').first().click();
+  await yoni.getByText('⛔ חסימה').click();
+  await yoni.getByRole('button', { name: 'חסימה', exact: true }).last().click();
+  await yoni.getByText(/נחסם/).waitFor({ timeout: 15000 });
+  await yoni.screenshot({ path: `${S}/live-6-blocked.png` });
+  await yoni.getByRole('button', { name: 'סגירה' }).last().click();
+  log('Yoni blocked Dana');
+  await dana.getByText('השיחה הזו כבר לא זמינה.').waitFor({ timeout: 15000 });
+  log('Dana\'s chat closed in realtime');
+  await dana.screenshot({ path: `${S}/live-7-gone.png` });
+  await dana.goto(URL + '/discover');
+  await dana.getByRole('tab', { name: /התאמות/ }).click();
+  await dana.waitForTimeout(2000);
+  const still = await dana.getByText(`יוני-${RUN}`).locator('visible=true').count();
+  if (still) throw new Error('Yoni still shows in Dana\'s matches after the block');
+  await yoni.goto(URL + '/profile');
+  await yoni.getByText(`דנה-${RUN}`).waitFor({ timeout: 15000 });
+  log('Match gone for Dana; Dana listed under Yoni\'s blocked users');
+
   log('ERRORS dana:', JSON.stringify(dana.errors), 'yoni:', JSON.stringify(yoni.errors));
 })()
   .catch(async (e) => {
